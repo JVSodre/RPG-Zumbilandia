@@ -21,8 +21,11 @@ export class Combate {
         zumbi.habilidade();
         const danoFinal = zumbi.dano;
         const critico = danoFinal > danoBase;
+        if (critico == true) {
+            personagem.personagemEnvenenado(5)
+        } 
 
-        personagem.vidaAtual = Math.max(0, personagem.vidaAtual - danoFinal);
+        personagem.status.vidaAtual = Math.max(0, personagem.status.vidaAtual - danoFinal);
         zumbi.resetaDano();
 
         return { danoSofrido: danoFinal, critico};

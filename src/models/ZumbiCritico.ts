@@ -1,5 +1,6 @@
 import { Zumbi } from "./Zumbi.ts";
 import {Util} from "../utils/Util.ts";
+import {Personagem} from "../models/Personagem.ts"
 
 export class ZumbiCritico extends Zumbi {
     private _vidaMaxima: number;
@@ -7,6 +8,7 @@ export class ZumbiCritico extends Zumbi {
         super("Zumbi Crítico", 1, 100, 10, 100);
         this._vidaMaxima = 100;
     }
+
 
     public habilidade(): void {
         const _critico = Util.randomizar(1, 10);

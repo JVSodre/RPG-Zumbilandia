@@ -1,3 +1,5 @@
+
+
 export abstract class Zumbi {
     private _nome: string;
     private _nivel: number;

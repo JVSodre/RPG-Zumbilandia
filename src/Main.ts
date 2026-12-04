@@ -10,6 +10,7 @@ import { Supermercado } from "./models/locais/Supermercado.ts";
 import { Delegacia } from "./models/locais/Delegacia.ts";
 import { Casa } from "./models/locais/Casa.ts";
 import { Mapa } from "./utils/Mapa.ts";
+import { Inventario } from "./models/Inventario.ts";
 
 const teclado = prompt(); // variavel que permite a entrada de dados do usuario
 
@@ -21,23 +22,24 @@ console.log();
 let nome = teclado("Digite o nome do seu personagem: "); // solicita o nome do personagem ao usuário
 
 let personagem: Personagem = new Personagem(nome); // Cria o personagem principal
-personagem.trocaArma = new Arma("Bastão", 15, 12);
+personagem.trocaArma = new Arma("Bastão", 15000000, 12000000);
 let zumbiCritico = new ZumbiCritico(); // cria o zumbi critico
+let verificaEnvenenamento = false
 
 let escolha = 0; // variável para armazenar a escolha do usuário no menu
 
 function combate(personagem: Personagem, zumbi: Zumbi): boolean { // função que realiza o combate entre o personagem e o zumbi
     escolha = 0; // reseta a escolha do usuário para 0, assim o combate pode ser reiniciado
 
-    while(zumbi.vida > 0 && personagem.vidaAtual > 0){
+    while(zumbi.vida > 0 && personagem.status.vidaAtual > 0){
         console.clear();    
         console.log(`===== Combate =====`);
         console.table({
             Personagem: personagem.nome,
-            VidaPersonagem: `${personagem.vidaAtual}/${personagem.vidaMaxima}`,
+            VidaPersonagem: `${personagem.status.vidaAtual}/${personagem.status.vidaMaxima}`,
             ArmaEquipada: personagem.arma.nome,
             DurabilidadeArma: personagem.arma.durabilidadeAtual,
-            ItensCura: personagem.curas,
+            ItensCura: personagem.inventario.curas,
             VidaZumbi: zumbi.vida}) // mostra a vida do personagem, o dano da arma, a arma equipada e a vida do inimigo    
         
         console.log("1. Atacar");
@@ -53,21 +55,30 @@ function combate(personagem: Personagem, zumbi: Zumbi): boolean { // função qu
             case 1: // caso o usuário escolha atacar, a vida do inimigo é reduzida pelo dano da arma
                 resultadoTurno = Combate.turnoAtaque(personagem, zumbi);
                 console.log(`Você atacou com ${personagem.arma.nome} e causou ${resultadoTurno.danoCausado} de dano!`);
+                if (resultadoTurno.zumbiCriticoAtivado) {
+                    verificaEnvenenamento = true
+                }
                 break;
 
             case 2: // caso o usuário escolha curar, a vida do personagem é aumentada em 10
                 try {
                     personagem.curarPersonagem() // faz a tentativa de curar o personagem
-                    console.log(`Você se curou! Vida atual: ${personagem.vidaAtual}/${personagem.vidaMaxima}`);
+                    console.log(`Você se curou! Vida atual: ${personagem.status.vidaAtual}/${personagem.status.vidaMaxima}`);
                 } catch (erro) {
                     console.log((erro as Error).message)
                 }
                 resultadoTurno = Combate.turnoNormal(personagem, zumbi);
+                if (resultadoTurno.zumbiCriticoAtivado) {
+                    verificaEnvenenamento = true
+                }
                 break;
             
             case 3: // caso o usuário escolha pular a rodada, a vida do personagem é reduzida pelo dano do inimigo
                 console.log("Você pulou a rodada!");
                 resultadoTurno = Combate.turnoNormal(personagem, zumbi);
+                if (resultadoTurno.zumbiCriticoAtivado) {
+                    verificaEnvenenamento = true
+                }
                 break;
             default: 
                     console.log("❌ Opção inválida!");
@@ -146,11 +157,11 @@ function mapa() {
 
     switch (resultado.tipo) {
         case "cura":
-            personagem.vidaAtual = Math.min(
-                personagem.vidaMaxima,
-                personagem.vidaAtual + resultado.item.cura
+            personagem.status.vidaAtual = Math.min(
+                personagem.status.vidaMaxima,
+                personagem.status.vidaAtual + resultado.item.cura
             );
-            console.log(`Você encontrou "${resultado.item.nome}" e recuperou ${resultado.item.cura} de vida! (Vida atual: ${personagem.vidaAtual}/${personagem.vidaMaxima})`);
+            console.log(`Você encontrou "${resultado.item.nome}" e recuperou ${resultado.item.cura} de vida! (Vida atual: ${personagem.status.vidaAtual}/${personagem.status.vidaMaxima})`);
             console.log()
             console.log("Após vasculhar um pouco mais, você pegou suprimentos e saiu")
             registraLocal.atualizaItensJogador();
@@ -200,14 +211,20 @@ let dias = 1
 
 while (escolha !== 7) { // loop principal do programa, que continua até o usuário escolher sair
     console.clear();
-    if (personagem.vidaAtual == 0) {
+    if (personagem.status.vidaAtual == 0) {
         break
     }
-    if (personagem.comida == 1) {
+    if (verificaEnvenenamento) {
+        console.log("Você está envenenado, Cure-se!")
+    }
+    if (personagem.status.vidaAtual == personagem.status.vidaMaxima) {
+        verificaEnvenenamento = false
+    }
+    if (personagem.inventario.comida == 1) {
         console.log()
         console.log("A comida está acabando. Melhor procurar mais.")
         console.log()
-    } else if (personagem.comida == 0) {
+    } else if (personagem.inventario.comida == 0) {
         console.log("A comida acabou, sua jornada acaba aqui.")
         console.log()
         console.log(`Dias sobrevividos ${dias}`)
@@ -236,11 +253,12 @@ while (escolha !== 7) { // loop principal do programa, que continua até o usuá
                 console.log();
                 console.table({
                     Personagem: personagem.nome,
-                    Nivel: personagem.nivel,
-                    Vida: `${personagem.vidaAtual}/${personagem.vidaMaxima}`,
+                    Nivel: personagem.status.nivel,
+                    Vida: `${personagem.status.vidaAtual}/${personagem.status.vidaMaxima}`,
                     ArmaEquipada: personagem.arma.nome,
                     DurabilidadeArma: personagem.arma.durabilidadeAtual});
                 console.log();
+                personagem.verificaEnvenenamento(verificaEnvenenamento)
                 teclado("Pressione qualquer tecla para continuar...");   
             break;
 
@@ -250,19 +268,21 @@ while (escolha !== 7) { // loop principal do programa, que continua até o usuá
             console.log("===== Recursos do Personagem =====");
             console.log();
             console.table({
-                Comida: personagem.comida,
-                Curas: personagem.curas,
-                Reparos: personagem.reparos
+                Comida: personagem.inventario.comida,
+                Curas: personagem.inventario.curas,
+                Reparos: personagem.inventario.reparos
             })
             console.log()
+            personagem.verificaEnvenenamento(verificaEnvenenamento)
             teclado("Pressione qualquer tecla para continuar...");   
             break;
 
         case 3: 
             try{
+                personagem.verificaEnvenenamento(verificaEnvenenamento)
                 personagem.curarPersonagem()
                 console.log()
-                console.log(`Você se curou! ${personagem.vidaAtual}/${personagem.vidaMaxima}`)
+                console.log(`Você se curou! ${personagem.status.vidaAtual}/${personagem.status.vidaMaxima}`)
                 personagem.reduzComida()
                 dias += 1
             } catch (erro) {
@@ -284,6 +304,7 @@ while (escolha !== 7) { // loop principal do programa, que continua até o usuá
                 })
                 console.log()
                 personagem.reduzComida()
+                personagem.verificaEnvenenamento(verificaEnvenenamento)
                 dias += 1
                 teclado("Pressione qualquer tecla para continuar...");
             } catch(erro) {
@@ -301,16 +322,18 @@ while (escolha !== 7) { // loop principal do programa, que continua até o usuá
 
         case 5: 
             console.log()
-            personagem.uparPersonagem(100 * personagem.nivel)
+            personagem.uparPersonagem(100 * personagem.status.nivel)
             console.log("Seu personagem ficou mais forte!")
             console.log()
             personagem.reduzComida()
+            personagem.verificaEnvenenamento(verificaEnvenenamento)
             dias += 1
             teclado("Pressione qualquer tecla para continuar...");
             break;
 
         case 6:
             mapa() // mostra o mapa ao usuário
+            personagem.verificaEnvenenamento(verificaEnvenenamento)
             dias += 1
             break;
 
